@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Asignación de Vehículos - Miguel Antonio Vásquez Cruz 11762</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+    }
+    h1, h2 {
+      color: #333;
+    }
+    .autor {
+      font-size: 0.9rem;
+      color: #555;
+      margin-bottom: 20px;
+    }
+    form {
+      margin-bottom: 20px;
+      padding: 15px;
+      border: 1px solid #ddd;
+      border-radius: 5px;
+      max-width: 400px;
+    }
+    label {
+      display: block;
+      margin-top: 10px;
+    }
+    input[type="text"],
+    input[type="number"],
+    select {
+      width: 100%;
+      padding: 6px;
+      margin-top: 5px;
+      box-sizing: border-box;
+    }
+    button {
+      margin-top: 15px;
+      padding: 8px 12px;
+      cursor: pointer;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+    }
+    th, td {
+      border: 1px solid #ccc;
+      padding: 6px;
+      text-align: left;
+      font-size: 0.9rem;
+    }
+    th {
+      background-color: #f0f0f0;
+    }
+    .estado-asignado {
+      color: green;
+      font-weight: bold;
+    }
+    .estado-pendiente {
+      color: orange;
+      font-weight: bold;
+    }
+    .mensaje {
+      margin-top: 10px;
+      padding: 8px;
+      border-radius: 4px;
+      font-size: 0.9rem;
+    }
+    .mensaje.ok {
+      background-color: #e0ffe0;
+      border: 1px solid #88cc88;
+    }
+    .mensaje.error {
+      background-color: #ffe0e0;
+      border: 1px solid #cc8888;
+    }
+  </style>
+</head>
+<body>
+  <h1>Asignación de Vehículos</h1>
+  <div class="autor">
+    Miguel Antonio Vásquez Cruz - Carné 11762
+  </div>
+
+  <h2>Crear pedido</h2>
+  <form id="form-pedido">
+    <label>
+      Dirección:
+      <input type="text" id="direccion" required />
+    </label>
+
+    <label>
+      Tipo de carga:
+      <select id="tipoCarga" required>
+        <option value="">-- Seleccione --</option>
+        <option value="fragil">Frágil</option>
+        <option value="pesada">Pesada</option>
+        <option value="estandar">Estándar</option>
+      </select>
+    </label>
+
+    <label>
+      Distancia estimada (km):
+      <input type="number" id="distancia" min="1" required />
+    </label>
+
+    <button type="submit">Crear pedido</button>
+  </form>
+
+  <h2>Pedidos</h2>
+  <div id="mensaje" class="mensaje" style="display:none;"></div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Dirección</th>
+        <th>Tipo carga</th>
+        <th>Distancia (km)</th>
+        <th>Estado</th>
+        <th>Vehículo asignado</th>
+        <th>Acciones</th>
+      </tr>
+    </thead>
+    <tbody id="tabla-pedidos">
+      <!-- Aquí se llenan los pedidos -->
+    </tbody>
+  </table>
+
+  <script>
+    const API_URL = 'http://localhost:3000';
+
+    const form = document.getElementById('form-pedido');
+    const direccionInput = document.getElementById('direccion');
+    const tipoCargaInput = document.getElementById('tipoCarga');
+    const distanciaInput = document.getElementById('distancia');
+    const tablaPedidos = document.getElementById('tabla-pedidos');
+    const mensajeDiv = document.getElementById('mensaje');
+
+    function mostrarMensaje(texto, tipo = 'ok') {
+      mensajeDiv.textContent = texto;
+      mensajeDiv.className = 'mensaje ' + tipo;
+      mensajeDiv.style.display = 'block';
+    }
+
+    function limpiarMensaje() {
+      mensajeDiv.style.display = 'none';
+    }
+
+    async function cargarPedidos() {
+      limpiarMensaje();
+      tablaPedidos.innerHTML = '';
+      try {
+        const resp = await fetch(API_URL + '/pedidos');
+        const pedidos = await resp.json();
+
+        pedidos.forEach(p => {
+          const tr = document.createElement('tr');
+
+          const tdId = document.createElement('td');
+          tdId.textContent = p.id;
+
+          const tdDir = document.createElement('td');
+          tdDir.textContent = p.direccion;
+
+          const tdTipo = document.createElement('td');
+          tdTipo.textContent = p.tipoCarga;
+
+          const tdDist = document.createElement('td');
+          tdDist.textContent = p.distancia;
+
+          const tdEstado = document.createElement('td');
+          tdEstado.textContent = p.estado;
+          tdEstado.className = p.estado === 'asignado'
+            ? 'estado-asignado'
+            : 'estado-pendiente';
+
+          const tdVehiculo = document.createElement('td');
+          tdVehiculo.textContent = p.vehiculoAsignadoId
+            ? p.vehiculoAsignadoId
+            : '-';
+
+          const tdAcciones = document.createElement('td');
+          const btnAsignar = document.createElement('button');
+          btnAsignar.textContent = 'Asignar vehículo';
+          btnAsignar.onclick = () => asignarVehiculo(p.id);
+
+          // Deshabilitar botón si ya está asignado
+          if (p.estado === 'asignado') {
+            btnAsignar.disabled = true;
+          }
+
+          tdAcciones.appendChild(btnAsignar);
+
+          tr.appendChild(tdId);
+          tr.appendChild(tdDir);
+          tr.appendChild(tdTipo);
+          tr.appendChild(tdDist);
+          tr.appendChild(tdEstado);
+          tr.appendChild(tdVehiculo);
+          tr.appendChild(tdAcciones);
+
+          tablaPedidos.appendChild(tr);
+        });
+      } catch (err) {
+        console.error(err);
+        mostrarMensaje('Error al cargar los pedidos', 'error');
+      }
+    }
+
+    async function asignarVehiculo(pedidoId) {
+      limpiarMensaje();
+      try {
+        const resp = await fetch(
+          API_URL + '/vehiculos/asignacion?pedidoId=' + pedidoId
+        );
+
+        const data = await resp.json();
+
+        if (!resp.ok) {
+          mostrarMensaje(data.error || 'Error al asignar vehículo', 'error');
+        } else {
+          const veh = data.vehiculo;
+          mostrarMensaje(
+            data.mensaje + ' → ' +
+            (veh ? veh.nombre + ' (ID ' + veh.id + ')' : ''),
+            'ok'
+          );
+        }
+
+        // Recargar pedidos para reflejar el cambio
+        cargarPedidos();
+      } catch (err) {
+        console.error(err);
+        mostrarMensaje('Error al asignar vehículo', 'error');
+      }
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      limpiarMensaje();
+
+      const direccion = direccionInput.value.trim();
+      const tipoCarga = tipoCargaInput.value;
+      const distancia = Number(distanciaInput.value);
+
+      if (!direccion || !tipoCarga || !distancia) {
+        mostrarMensaje('Completa todos los campos', 'error');
+        return;
+      }
+
+      try {
+        const resp = await fetch(API_URL + '/pedidos', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ direccion, tipoCarga, distancia })
+        });
+
+        const data = await resp.json();
+
+        if (!resp.ok) {
+          mostrarMensaje(data.error || 'Error al crear pedido', 'error');
+        } else {
+          mostrarMensaje('Pedido creado con éxito (ID ' + data.id + ')', 'ok');
+          form.reset();
+          cargarPedidos();
+        }
+      } catch (err) {
+        console.error(err);
+        mostrarMensaje('Error de conexión con el backend', 'error');
+      }
+    });
+
+    // Cargar pedidos al inicio
+    cargarPedidos();
+  </script>
+</body>
+</html>
